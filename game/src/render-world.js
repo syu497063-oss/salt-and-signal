@@ -27,16 +27,35 @@ export function buildTerrain() {
   for (let y = 0; y < WORLD.h; y += step) {
     for (let x = 0; x < WORLD.w; x += step) {
       const f = landField(x + step / 2, y + step / 2);
-      if (f <= -0.035) continue;
-      if (f < 0.035) g.fillStyle = '#ecd9a0';                        // beach
-      else if (f < 0.075) g.fillStyle = '#cfe3a1';                   // dune grass
+      if (f <= -0.11) continue;
+      if (f < -0.035) g.fillStyle = '#57aec9';                       // shallow shelf
+      else if (f < 0.035) g.fillStyle = '#f0dda6';                   // beach
+      else if (f < 0.075) g.fillStyle = '#d3e6a4';                   // dune grass
       else {
         const forest = Math.hypot(x - 980, y - 760) < 480;
         const n = rnd();
-        g.fillStyle = forest ? (n < 0.5 ? '#3e7d4e' : '#35704a')
-                             : (n < 0.45 ? '#69b06a' : n < 0.8 ? '#5da562' : '#79ba72');
+        g.fillStyle = forest ? (n < 0.4 ? '#3e7d4e' : n < 0.75 ? '#35704a' : '#478a55')
+                             : (n < 0.35 ? '#69b06a' : n < 0.65 ? '#5da562' : n < 0.88 ? '#79ba72' : '#8cc47c');
       }
       g.fillRect(x, y, step + 1, step + 1);
+    }
+  }
+
+  // Sunlit meadow patches and darker grass drifts, for colour depth.
+  for (let i = 0; i < 150; i++) {
+    const x = 200 + rnd() * (WORLD.w - 400), y = 200 + rnd() * (WORLD.h - 400);
+    if (landField(x, y) < 0.09) continue;
+    g.fillStyle = i % 3 ? 'rgba(255,238,160,.10)' : 'rgba(30,90,50,.10)';
+    g.beginPath(); g.ellipse(x, y, 90 + rnd() * 190, 45 + rnd() * 80, rnd() * 3, 0, 7); g.fill();
+  }
+  // Foam lace along the shoreline.
+  g.fillStyle = 'rgba(255,255,255,.55)';
+  for (let y = 8; y < WORLD.h; y += 17) {
+    for (let x = 8; x < WORLD.w; x += 17) {
+      const f = landField(x, y);
+      if (f > -0.045 && f < 0.012 && rnd() < 0.75) {
+        g.beginPath(); g.ellipse(x, y, 9 + rnd() * 8, 3.5, rnd() * 3, 0, 7); g.fill();
+      }
     }
   }
 
@@ -47,6 +66,11 @@ export function buildTerrain() {
   lake.addColorStop(0, '#8fd3e8'); lake.addColorStop(1, '#3f96bd');
   g.fillStyle = lake;
   g.beginPath(); g.ellipse(2260, 980, 278, 170, -0.25, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 3; g.lineCap = 'round';
+  for (let i = 0; i < 26; i++) {
+    const lx = 2050 + rnd() * 420, ly = 880 + rnd() * 200;
+    g.beginPath(); g.moveTo(lx, ly); g.lineTo(lx + 22 + rnd() * 30, ly); g.stroke();
+  }
 
   // Hollow Farm crop fields.
   const fields = ['#d9b45b', '#a8c256', '#c98f4e', '#8fbf6a'];
@@ -65,7 +89,7 @@ export function buildTerrain() {
 
   // Roads: pale dirt with a darker worn centre and dashed middle line.
   g.lineJoin = 'round'; g.lineCap = 'round';
-  for (const [width, colour, dash] of [[64, '#cbb27f', []], [50, '#bfa06e', []], [5, '#f5e6bd', [26, 22]]]) {
+  for (const [width, colour, dash] of [[74, 'rgba(70,90,50,.28)', []], [64, '#cbb27f', []], [50, '#bfa06e', []], [5, '#f5e6bd', [26, 22]]]) {
     g.strokeStyle = colour; g.lineWidth = width; g.setLineDash(dash);
     for (const road of ROADS) {
       g.beginPath();
@@ -85,17 +109,30 @@ export function buildTerrain() {
 }
 
 // ---------- small helpers ----------
+let viewCam = { x: 0, y: 0 };
 function pill(g, x, y, text, fill = 'rgba(12,38,52,.82)', colour = '#fff7e0', size = 17) {
   g.font = `700 ${size}px Georgia, serif`;
   const w = g.measureText(text).width + 22;
+  // Keep name plates out from under the HUD panels and off the screen edges.
+  const sx = (x - viewCam.x) * ZOOM, sy = (y - viewCam.y) * ZOOM, half = (w / 2) * ZOOM;
+  if (sx - half < 4 || sx + half > VIEW.w - 4 || sy < 30 || sy > VIEW.h - 8) return;
+  if (sx + half > 10 && sx - half < 462 && sy < 208) return;              // quest panel
+  if (sx + half > 482 && sx - half < 798 && sy < 76) return;              // compass
+  if (sx + half > 976 && sy < 278) return;                                // minimap
+  if (sx - half < 792 && sy > VIEW.h - 66) return;                        // controls bar
+  g.fillStyle = 'rgba(10,30,25,.35)';
+  g.beginPath(); g.roundRect(x - w / 2 + 3, y - size - 3, w, size + 14, 9); g.fill();
   g.fillStyle = fill;
   g.beginPath(); g.roundRect(x - w / 2, y - size - 7, w, size + 14, 9); g.fill();
+  g.strokeStyle = 'rgba(255,240,200,.45)'; g.lineWidth = 1.6; g.stroke();
   g.fillStyle = colour; g.textAlign = 'center';
   g.fillText(text, x, y + 2);
 }
 function shadow(g, x, y, rx, ry = rx * 0.32) {
-  g.fillStyle = 'rgba(20,40,30,.28)';
-  g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill();
+  g.fillStyle = 'rgba(20,45,35,.16)';
+  g.beginPath(); g.ellipse(x + rx * 0.22, y + 3, rx * 1.18, ry * 1.25, 0, 0, 7); g.fill();
+  g.fillStyle = 'rgba(20,40,30,.30)';
+  g.beginPath(); g.ellipse(x + rx * 0.1, y, rx, ry, 0, 0, 7); g.fill();
 }
 
 // ---------- structures ----------
@@ -109,8 +146,14 @@ function drawLighthouse(g, x, y, t) {
     g.lineTo(x + wTop, yy - 44); g.lineTo(x - wTop, yy - 44);
     g.closePath(); g.fill();
   }
+  g.fillStyle = '#274156';
+  for (const wy of [-70, -150, -215]) g.fillRect(x - 7, y + wy, 14, 20);
   g.fillStyle = '#274156'; g.fillRect(x - 24, y - 248, 48, 14);
+  const lampGlow = g.createRadialGradient(x, y - 262, 2, x, y - 262, 120);
+  lampGlow.addColorStop(0, 'rgba(255,215,110,.85)'); lampGlow.addColorStop(1, 'rgba(255,215,110,0)');
+  g.fillStyle = lampGlow; g.beginPath(); g.arc(x, y - 262, 120, 0, 7); g.fill();
   g.fillStyle = '#ffd166'; g.beginPath(); g.arc(x, y - 262, 17, 0, 7); g.fill();
+  g.fillStyle = '#fff3c4'; g.beginPath(); g.arc(x - 4, y - 267, 7, 0, 7); g.fill();
   g.fillStyle = '#274156';
   g.beginPath(); g.moveTo(x - 26, y - 274); g.lineTo(x + 26, y - 274); g.lineTo(x, y - 306); g.closePath(); g.fill();
   // Rotating beam.
@@ -119,7 +162,10 @@ function drawLighthouse(g, x, y, t) {
   const beam = g.createLinearGradient(0, 0, 430, 0);
   beam.addColorStop(0, 'rgba(255,230,150,.5)'); beam.addColorStop(1, 'rgba(255,230,150,0)');
   g.fillStyle = beam;
-  g.beginPath(); g.moveTo(0, 0); g.lineTo(430, -52); g.lineTo(430, 52); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(0, 0); g.lineTo(470, -58); g.lineTo(470, 58); g.closePath(); g.fill();
+  g.globalAlpha = 0.45;
+  g.beginPath(); g.moveTo(0, 0); g.lineTo(-470, -58); g.lineTo(-470, 58); g.closePath(); g.fill();
+  g.globalAlpha = 1;
   g.restore();
 }
 
@@ -164,6 +210,9 @@ function drawTower(g, tower, lit, t) {
   g.fillStyle = '#274156'; g.fillRect(x - 20, y - 238, 40, 26);
   const pulse = 0.6 + 0.4 * Math.sin(t * 4);
   if (lit) {
+    const pillar = g.createLinearGradient(0, y - 560, 0, y - 240);
+    pillar.addColorStop(0, 'rgba(80,255,190,0)'); pillar.addColorStop(1, `rgba(80,255,190,${0.34 * pulse})`);
+    g.fillStyle = pillar; g.fillRect(x - 15, y - 560, 30, 320);
     const glow = g.createRadialGradient(x, y - 252, 2, x, y - 252, 90);
     glow.addColorStop(0, `rgba(80,255,190,${0.75 * pulse})`); glow.addColorStop(1, 'rgba(80,255,190,0)');
     g.fillStyle = glow; g.beginPath(); g.arc(x, y - 252, 90, 0, 7); g.fill();
@@ -191,12 +240,30 @@ function drawBuilding(g, b) {
   g.moveTo(x - 14, y + 6); g.lineTo(x + w + 14, y + 6);
   g.lineTo(x + w - 18, y - 52); g.lineTo(x + 18, y - 52);
   g.closePath(); g.fill();
-  g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(x + 18, y - 52, w - 36, 10);
+  g.fillStyle = 'rgba(255,255,255,.20)'; g.fillRect(x + 18, y - 52, w - 36, 10);
+  g.strokeStyle = 'rgba(0,0,0,.16)'; g.lineWidth = 2.5;
+  for (let ry = y - 38; ry < y; ry += 15) { g.beginPath(); g.moveTo(x - 6, ry); g.lineTo(x + w + 6, ry); g.stroke(); }
+  g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(x + w - 16, y, 16, h);
+  g.fillStyle = '#9a5a4a'; g.fillRect(x + w - 42, y - 74, 20, 34);
+  g.fillStyle = 'rgba(255,255,255,.75)';
+  for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(x + w - 30 + i * 7, y - 86 - i * 15, 7 + i * 3.5, 0, 7); g.fill(); }
   g.fillStyle = '#5b3a1e'; g.fillRect(x + w / 2 - 15, y + h - 52, 30, 52);
-  g.fillStyle = '#ffe9a8';
+  g.fillStyle = '#ffd166'; g.beginPath(); g.arc(x + w / 2 + 8, y + h - 26, 3, 0, 7); g.fill();
+  for (let i = 0; i < 5; i++) {  // striped awning over the door
+    g.fillStyle = i % 2 ? '#fff7e0' : b.roof;
+    g.beginPath();
+    g.moveTo(x + w / 2 - 30 + i * 12, y + h - 56); g.lineTo(x + w / 2 - 18 + i * 12, y + h - 56);
+    g.lineTo(x + w / 2 - 14 + i * 12, y + h - 70); g.lineTo(x + w / 2 - 34 + i * 12, y + h - 70);
+    g.closePath(); g.fill();
+  }
+  const winGlow = g.createLinearGradient(0, y + 26, 0, y + 56);
+  winGlow.addColorStop(0, '#fff3c4'); winGlow.addColorStop(1, '#ffc95e');
+  g.fillStyle = winGlow;
   g.fillRect(x + 16, y + 26, 26, 30); g.fillRect(x + w - 42, y + 26, 26, 30);
   g.strokeStyle = '#8a5a33'; g.lineWidth = 3;
   g.strokeRect(x + 16, y + 26, 26, 30); g.strokeRect(x + w - 42, y + 26, 26, 30);
+  g.lineWidth = 2;
+  for (const wx of [x + 29, x + w - 29]) { g.beginPath(); g.moveTo(wx, y + 26); g.lineTo(wx, y + 56); g.stroke(); }
   pill(g, x + w / 2, y - 62, b.label, 'rgba(70,45,20,.9)', '#ffe9a8', 15);
 }
 
@@ -212,6 +279,11 @@ function drawStall(g, s, t) {
     g.lineTo(s.x - 44 + i * 18, s.y - 40);
     g.lineTo(s.x - 62 + i * 18, s.y - 40);
     g.closePath(); g.fill();
+  }
+  for (let i = 0; i < 7; i++) {  // festoon bulbs along the canopy edge
+    const bx = s.x - 48 + i * 16, by = s.y - 2 + Math.sin(i * 1.1) * 3;
+    g.fillStyle = ['#ffd166', '#ef476f', '#4cc9f0'][i % 3];
+    g.beginPath(); g.arc(bx, by, 3.6, 0, 7); g.fill();
   }
   const goods = ['#e4572e', '#f2c14e', '#7fb069', '#ef476f'];
   for (let i = 0; i < 8; i++) {
@@ -320,6 +392,10 @@ function drawTree(g, tree) {
     });
     g.fillStyle = 'rgba(255,240,180,.5)';
     g.beginPath(); g.arc(x - 14 * s, y - 72 * s, 12 * s, 0, 7); g.fill();
+    g.fillStyle = '#e4572e';
+    for (const [ox, oy] of [[-20, -52], [16, -66], [26, -38], [-6, -34]]) {
+      g.beginPath(); g.arc(x + ox * s, y + oy * s, 3.6 * s, 0, 7); g.fill();
+    }
   }
 }
 
@@ -373,6 +449,11 @@ export function drawScooter(g, s, t, rider) {
   g.beginPath(); g.moveTo(30, -8); g.lineTo(40, -44); g.stroke();
   g.beginPath(); g.moveTo(30, -46); g.lineTo(48, -46); g.stroke();
   g.fillStyle = '#ffd166'; g.beginPath(); g.arc(42, -34, 7, 0, 7); g.fill();
+  const head = g.createLinearGradient(44, 0, 190, 0);
+  head.addColorStop(0, 'rgba(255,225,140,.38)'); head.addColorStop(1, 'rgba(255,225,140,0)');
+  g.fillStyle = head;
+  g.beginPath(); g.moveTo(46, -36); g.lineTo(195, -58); g.lineTo(195, -4); g.closePath(); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.roundRect(-34, -24, 60, 6, 3); g.fill();
   g.restore();
   if (rider) {
     const p = { x: s.x, y: s.y - 26, c: '#177e89', facing: s.facing, moving: false, walkPhase: 0 };
@@ -384,15 +465,32 @@ export function drawScooter(g, s, t, rider) {
 export function drawWorld(g, state, t) {
   const { cam, player, scooter, npcs, cells, shells, quest, target, particles } = state;
   const vw = VIEW.w / ZOOM, vh = VIEW.h / ZOOM;
+  viewCam = cam;
   g.drawImage(terrain, cam.x, cam.y, vw, vh, 0, 0, VIEW.w, VIEW.h);
   g.save(); g.scale(ZOOM, ZOOM); g.translate(-cam.x, -cam.y);
 
-  // Animated sea sparkle near the visible coast.
-  g.fillStyle = 'rgba(255,255,255,.5)';
-  for (let i = 0; i < 60; i++) {
+  // Slow cloud shadows drifting over the island.
+  g.fillStyle = 'rgba(25,55,70,.10)';
+  for (let i = 0; i < 4; i++) {
+    const cx = cam.x + ((i * 613 + t * 26) % (vw + 700)) - 350;
+    const cy = cam.y + ((i * 389) % vh);
+    g.beginPath(); g.ellipse(cx, cy, 300, 105, -0.25, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(cx + 180, cy + 40, 200, 80, -0.25, 0, 7); g.fill();
+  }
+
+  // Animated sea sparkle and wave arcs near the visible coast.
+  for (let i = 0; i < 90; i++) {
     const x = cam.x + ((i * 271 + Math.floor(t * 2) * 37) % vw);
     const y = cam.y + ((i * 173) % vh);
-    if (landField(x, y) < -0.06) g.fillRect(x, y, 14, 3);
+    const f = landField(x, y);
+    if (f < -0.06) {
+      g.fillStyle = `rgba(255,255,255,${0.28 + 0.3 * Math.abs(Math.sin(t * 2.4 + i))})`;
+      g.fillRect(x, y, 16, 3);
+    } else if (f < 0.01) {
+      g.strokeStyle = `rgba(255,255,255,${0.35 + 0.3 * Math.sin(t * 2 + i * 1.7)})`;
+      g.lineWidth = 3.5;
+      g.beginPath(); g.arc(x, y, 15 + 5 * Math.sin(t * 1.6 + i), 0.3, 2.6); g.stroke();
+    }
   }
 
   // Route guide: dashed gold line + chevrons from Wren to the objective.
@@ -468,5 +566,37 @@ export function drawWorld(g, state, t) {
     g.beginPath(); g.arc(p.x, p.y, p.size, 0, 7); g.fill();
   }
   g.globalAlpha = 1;
+
+  // Ambient life: gulls overhead, drifting leaves and pollen / dusk fireflies.
+  const dusk = state.timeOfDay > 0.68 || state.timeOfDay < 0.14;
+  g.strokeStyle = 'rgba(255,255,255,.92)'; g.lineWidth = 3.4; g.lineCap = 'round';
+  for (let i = 0; i < 7; i++) {
+    const gx = cam.x + ((i * 431 + t * (34 + i * 6)) % (vw + 240)) - 120;
+    const gy = cam.y + 70 + ((i * 197) % (vh - 220)) + Math.sin(t * 1.8 + i * 2) * 16;
+    const flap = Math.sin(t * 7 + i * 1.9) * 9;
+    g.beginPath();
+    g.moveTo(gx - 17, gy + flap); g.quadraticCurveTo(gx - 6, gy - 7, gx, gy);
+    g.quadraticCurveTo(gx + 6, gy - 7, gx + 17, gy + flap);
+    g.stroke();
+  }
+  for (let i = 0; i < 42; i++) {
+    const drift = t * (16 + (i % 5) * 5);
+    const x = cam.x + ((i * 337 + drift) % (vw + 80)) - 40;
+    const y = cam.y + ((i * 211 + Math.sin(t * 1.3 + i) * 26 + t * 7) % vh);
+    if (dusk) {
+      const tw = 0.35 + 0.65 * Math.abs(Math.sin(t * 2.6 + i * 2.4));
+      const fg = g.createRadialGradient(x, y, 0, x, y, 13);
+      fg.addColorStop(0, `rgba(255,220,110,${0.9 * tw})`); fg.addColorStop(1, 'rgba(255,220,110,0)');
+      g.fillStyle = fg; g.beginPath(); g.arc(x, y, 13, 0, 7); g.fill();
+    } else if (i % 3) {
+      g.fillStyle = 'rgba(255,250,215,.75)';
+      g.beginPath(); g.arc(x, y, 2.6, 0, 7); g.fill();
+    } else {
+      g.save(); g.translate(x, y); g.rotate(t * 1.6 + i);
+      g.fillStyle = i % 2 ? 'rgba(240,160,60,.85)' : 'rgba(120,190,90,.85)';
+      g.beginPath(); g.ellipse(0, 0, 7, 3.4, 0, 0, 7); g.fill();
+      g.restore();
+    }
+  }
   g.restore();
 }

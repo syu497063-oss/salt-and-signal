@@ -45,23 +45,31 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 function applyShot(name) {
   const q = state.quest, p = state.player;
   state.mode = 'play';
+  state.shotMode = true; // islanders hold their pose for the camera
   if (name === 'cover') {
-    Object.assign(p, { x: 1785, y: 1515, riding: true, facing: 1 });
+    Object.assign(p, { x: 1765, y: 1505, riding: true, facing: 1 });
     q.stage = 'repair'; q.cells = 5; q.shells = 7; q.towersLit = [true, false, false];
     state.cells.forEach((c, i) => { c.taken = i < 5; });
+    state.timeOfDay = 0.68; // golden hour over the market
+    const pose = (name, x, y) => { const n = state.npcs.find((v) => v.name === name); if (n) { n.x = x; n.y = y; } };
+    pose('Mara the Keeper', 1595, 1345); pose('Pip', 1825, 1315); pose('Baker Ansel', 1605, 1210);
   } else if (name === 'map') {
     Object.assign(p, { x: 1500, y: 2060, riding: true, facing: 1 });
     q.stage = 'repair'; q.cells = 5; q.shells = 9; q.towersLit = [true, false, false];
     state.mapOpen = true;
+    state.timeOfDay = 0.6;
   } else if (name === 'quest') {
-    Object.assign(p, { x: 545, y: 1275, riding: false, facing: 1 });
-    Object.assign(state.scooter, { x: 470, y: 1310, facing: 1 });
+    Object.assign(p, { x: 718, y: 1258, riding: false, facing: -1 });
+    Object.assign(state.scooter, { x: 802, y: 1308, facing: -1 });
     q.stage = 'repair'; q.cells = 5; q.shells = 5;
     state.dialogue = { name: 'Mara the Keeper (radio)', line: 'That’s the West tower, Wren. Wake her up.' };
+    state.timeOfDay = 0.3; // fresh morning light
   } else if (name === 'ride') {
-    Object.assign(p, { x: 560, y: 640, riding: true, facing: -1 });
+    Object.assign(p, { x: 2605, y: 655, riding: true, facing: 1 });
     q.stage = 'repair'; q.cells = 6; q.shells = 12; q.towersLit = [true, true, false];
-    state.timeOfDay = 0.79; // dusk gold over Gullspire
+    state.timeOfDay = 0.79; // dusk gold by the windmill, fireflies out
+    const tam = state.npcs.find((v) => v.name === 'Old Tam');
+    if (tam) { tam.x = 2735; tam.y = 685; }
   }
   snapCamera();
 }
@@ -123,6 +131,7 @@ function updatePlayer(dt) {
 }
 
 function updateNpcs(dt, t) {
+  if (state.shotMode) return;
   for (const npc of state.npcs) {
     if (npc.quest) { npc.moving = false; npc.facing = state.player.x >= npc.x ? 1 : -1; continue; }
     npc.wait -= dt;

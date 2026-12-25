@@ -24,6 +24,10 @@ Hollow Farm and Saltpan Harbor — to relight the West, North and East towers.
   full island map (M) naming every landmark and tower.
 - **Systems**: quest chain, collectible signal cells and 20 golden shells,
   gossiping islanders, day cycle, synthesized sound, score and timer.
+- **Atmosphere**: golden-hour light and vignette, drifting cloud shadows,
+  gulls, fireflies at dusk, lighthouse beams, lit signal-tower pillars,
+  chimney smoke, market string lights and a scooter headlamp cone —
+  all drawn in code, no image assets.
 - **Controls**: WASD / arrows / hold mouse to move · SHIFT run & boost ·
   E talk, ride, repair · M island map.
 
